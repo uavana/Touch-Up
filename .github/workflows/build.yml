@@ -27,14 +27,14 @@ jobs:
       - name: Run SwiftPM unit & integration tests
         run: swift test
 
-      - name: Build Touch Up.app (Release, ad-hoc signed)
+      - name: Build Touch Up.app (Release, arm64, ad-hoc signed)
         run: |
           xcodebuild \
             -project "Touch Up.xcodeproj" \
             -target "Touch Up" \
             -configuration Release \
-            -derivedDataPath build/DerivedData \
-            ARCHS="arm64 x86_64" \
+            SYMROOT="$(pwd)/build/Products" \
+            ARCHS="arm64" \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \
@@ -44,15 +44,16 @@ jobs:
 
       - name: Verify and package artifact
         run: |
-          APP_PATH="build/DerivedData/Build/Products/Release/Touch Up.app"
+          APP_PATH="build/Products/Release/Touch Up.app"
           if [[ ! -d "$APP_PATH" ]]; then
-            APP_PATH="$(find build/DerivedData -maxdepth 6 -name 'Touch Up.app' -type d | head -n 1)"
+            APP_PATH="$(find build -maxdepth 6 -name 'Touch Up.app' -type d | head -n 1)"
           fi
           test -d "$APP_PATH"
+          file "$APP_PATH/Contents/MacOS/Touch Up"
           codesign --verify --deep --strict "$APP_PATH"
           VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Contents/Info.plist" 2>/dev/null || echo '1.2')"
           mkdir -p dist
-          ZIP_NAME="Touch-Up-${VERSION}-macOS.zip"
+          ZIP_NAME="Touch-Up-${VERSION}-macOS-arm64.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist/${ZIP_NAME}"
           ls -lh "dist/${ZIP_NAME}"
           echo "ZIP_PATH=dist/${ZIP_NAME}" >> "$GITHUB_ENV"
@@ -61,7 +62,7 @@ jobs:
       - name: Upload macOS App artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Touch-Up-macOS
+          name: Touch-Up-macOS-arm64
           path: ${{ env.ZIP_PATH }}
           retention-days: 30
 
