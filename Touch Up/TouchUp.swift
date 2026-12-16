@@ -977,11 +977,31 @@ extension TouchUp: TUCTouchDelegate {
 
         let useNativeTouch = isNativeTouchActive && (nativeTouchClient?.hasDisplay(id: targetDisplayID) == true)
         if useNativeTouch {
+            // WindowServer already applies CGDisplayRotation(targetDisplayID) to VNC 0x26 UniversalHID
+            // touch reports. Undo screen.rotation from touch.location (which TUCTouchInputManager rotated
+            // for mouse emulation) so we don't double-rotate, while still honoring any manual additionalRotation.
+            let displayRotation = Int((screen.rotation / 90.0).rounded()) * 90
+            let normalizedDisplayRotation = ((displayRotation % 360) + 360) % 360
+            func unrotateForNativeTouch(_ pt: CGPoint) -> (Double, Double) {
+                let x = Double(pt.x)
+                let y = Double(pt.y)
+                switch normalizedDisplayRotation {
+                case 90:
+                    return (y, 1.0 - x)
+                case 180:
+                    return (1.0 - x, 1.0 - y)
+                case 270:
+                    return (1.0 - y, x)
+                default:
+                    return (x, y)
+                }
+            }
             let samples = activeTouches.map { touch in
-                NativeTouchFrameTracker.Sample(
+                let (nx, ny) = unrotateForNativeTouch(touch.location)
+                return NativeTouchFrameTracker.Sample(
                     slot: Int(touch.contactID),
-                    x: UniversalHIDTouchContact.quantizedCoordinate(Double(touch.location.x)),
-                    y: UniversalHIDTouchContact.quantizedCoordinate(Double(touch.location.y))
+                    x: UniversalHIDTouchContact.quantizedCoordinate(nx),
+                    y: UniversalHIDTouchContact.quantizedCoordinate(ny)
                 )
             }
             var tracker = nativeTouchTrackersByDisplay[targetDisplayID] ?? NativeTouchFrameTracker()
