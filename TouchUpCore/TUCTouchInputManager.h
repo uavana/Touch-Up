@@ -74,6 +74,11 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)setTouchscreensSeized:(BOOL)seized;
 
+/**
+ Cancels any in-progress mouse drag or magnification gesture and clears the active cursor touch.
+ */
+- (void)cancelCurrentGestures;
+
 
 
 - (CGPoint)convertScreenPointRelativeToAbsolute:(CGPoint)relativePoint locationID:(uint32_t)locationID;

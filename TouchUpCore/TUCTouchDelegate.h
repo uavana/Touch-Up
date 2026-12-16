@@ -12,6 +12,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class TUCTouchInputManager;
+
 @protocol TUCTouchDelegate <NSObject>
 
 #pragma mark - Touch Data
@@ -43,6 +45,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (TUCCursorAction)actionForGesture:(TUCCursorGesture)gesture;
 
 - (CGFloat)digitizerRotationForLocationID:(uint32_t)locationID;
+
+@optional
+/**
+ Called once per completed HID report for `locationID` with the currently active touches
+ (already rotated and mapped into normalized [0, 1] display content coordinates).
+ Return YES to consume the report (e.g. native touch forwarding) and bypass mouse emulation.
+ */
+- (BOOL)touchInputManager:(TUCTouchInputManager *)manager
+    shouldConsumeReportForLocationID:(uint32_t)locationID
+                       activeTouches:(NSArray<TUCTouch *> *)activeTouches;
 
 @end
 

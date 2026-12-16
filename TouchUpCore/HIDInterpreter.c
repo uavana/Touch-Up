@@ -17,6 +17,17 @@
 #pragma mark - Per-Device State
 
 #define kMaxTouchscreens 4
+#define kMaxTouchCollections 32
+
+typedef struct {
+    IOHIDElementRef collection;
+    CGFloat minX;
+    CGFloat maxX;
+    CGFloat minY;
+    CGFloat maxY;
+    Boolean hasBoundsX;
+    Boolean hasBoundsY;
+} HIDCollectionBounds;
 
 typedef struct {
     IOHIDDeviceRef          device;     // unique identity of this HID interface
@@ -30,6 +41,8 @@ typedef struct {
     IOHIDElementRef         applicationCollectionElement;
     IOHIDElementRef         scanTimeElement;
     CFMutableArrayRef       touchCollectionElements;
+    HIDCollectionBounds     collectionBounds[kMaxTouchCollections];
+    CFIndex                 collectionBoundsCount;
     
     /**
      stores values for the touch collections: cookie -> latest value
@@ -313,9 +326,30 @@ void IdentifyElements(HIDDeviceState *device, IOHIDElementRef anyElement, Boolea
         if (type == kIOHIDElementTypeCollection && collectionType == kIOHIDElementCollectionTypeLogical) {
             CFArrayAppendValue(device->touchCollectionElements, element);
             
-            if (printTree) {
+            // Cache logical X/Y bounds once per collection to avoid repeated IOHIDElement queries on every report
+            CFArrayRef grandchildren = IOHIDElementGetChildren(element);
+            if (device->collectionBoundsCount < kMaxTouchCollections && grandchildren != NULL) {
+                HIDCollectionBounds *bounds = &device->collectionBounds[device->collectionBoundsCount++];
+                memset(bounds, 0, sizeof(HIDCollectionBounds));
+                bounds->collection = element;
+                for (CFIndex j = 0; j < CFArrayGetCount(grandchildren); j++) {
+                    IOHIDElementRef gch = (IOHIDElementRef)CFArrayGetValueAtIndex(grandchildren, j);
+                    CFIndex gPage = IOHIDElementGetUsagePage(gch);
+                    CFIndex gUsage = IOHIDElementGetUsage(gch);
+                    if (gPage == kHIDPage_GenericDesktop && gUsage == kHIDUsage_GD_X) {
+                        bounds->minX = (CGFloat)IOHIDElementGetLogicalMin(gch);
+                        bounds->maxX = (CGFloat)IOHIDElementGetLogicalMax(gch);
+                        bounds->hasBoundsX = (bounds->maxX > bounds->minX);
+                    } else if (gPage == kHIDPage_GenericDesktop && gUsage == kHIDUsage_GD_Y) {
+                        bounds->minY = (CGFloat)IOHIDElementGetLogicalMin(gch);
+                        bounds->maxY = (CGFloat)IOHIDElementGetLogicalMax(gch);
+                        bounds->hasBoundsY = (bounds->maxY > bounds->minY);
+                    }
+                }
+            }
+            
+            if (printTree && grandchildren != NULL) {
                 printf(" > Logical collection %ld\n", i);
-                CFArrayRef grandchildren = IOHIDElementGetChildren(element);
                 for( CFIndex j=0; j<CFArrayGetCount(grandchildren); j++) {
                     IOHIDElementRef gch = (IOHIDElementRef)CFArrayGetValueAtIndex(grandchildren, j);
                     CFIndex page = IOHIDElementGetUsagePage(gch);
@@ -413,6 +447,25 @@ void PrintTouchCollection(HIDDeviceState *device, IOHIDElementRef collection) {
 }
 
 
+static const HIDCollectionBounds* CachedBoundsForCollection(HIDDeviceState *device, IOHIDElementRef collection) {
+    for (CFIndex i = 0; i < device->collectionBoundsCount; i++) {
+        if (device->collectionBounds[i].collection == collection) {
+            return &device->collectionBounds[i];
+        }
+    }
+    return NULL;
+}
+
+static CGFloat NormalizeCoordinate(CGFloat value, CGFloat minVal, CGFloat maxVal) {
+    if (maxVal <= minVal) {
+        return -1.0;
+    }
+    CGFloat norm = (value - minVal) / (maxVal - minVal);
+    if (norm < 0.0) return 0.0;
+    if (norm > 1.0) return 1.0;
+    return norm;
+}
+
 /**
  Dispatches touch data for the given collection, but only if all values needed were received
  */
@@ -420,6 +473,7 @@ void PrintTouchCollection(HIDDeviceState *device, IOHIDElementRef collection) {
 void DispatchTouchDataForCollection(HIDDeviceState *device, IOHIDElementRef collection) {
     
     CFArrayRef children = IOHIDElementGetChildren(collection);
+    const HIDCollectionBounds *cachedBounds = CachedBoundsForCollection(device, collection);
     
     CGFloat x = -1;
     CGFloat y = -1;
@@ -443,17 +497,15 @@ void DispatchTouchDataForCollection(HIDDeviceState *device, IOHIDElementRef coll
         if (value != kCFNotFound) {
             if (page == kHIDPage_GenericDesktop) {
                 if (usage == kHIDUsage_GD_X) {
-                    CGFloat min = (CGFloat)IOHIDElementGetLogicalMin(element);
-                    CGFloat max = (CGFloat)IOHIDElementGetLogicalMax(element);
-                    CGFloat curr = (CGFloat)value;
-                    x = ( (curr - min) / (max - min) ) + min;
+                    CGFloat min = (cachedBounds && cachedBounds->hasBoundsX) ? cachedBounds->minX : (CGFloat)IOHIDElementGetLogicalMin(element);
+                    CGFloat max = (cachedBounds && cachedBounds->hasBoundsX) ? cachedBounds->maxX : (CGFloat)IOHIDElementGetLogicalMax(element);
+                    x = NormalizeCoordinate((CGFloat)value, min, max);
                 }
                 
                 else if (usage == kHIDUsage_GD_Y) {
-                    CGFloat min = (CGFloat)IOHIDElementGetLogicalMin(element);
-                    CGFloat max = (CGFloat)IOHIDElementGetLogicalMax(element);
-                    CGFloat curr = (CGFloat)value;
-                    y = ( (curr - min) / (max - min) ) + min;
+                    CGFloat min = (cachedBounds && cachedBounds->hasBoundsY) ? cachedBounds->minY : (CGFloat)IOHIDElementGetLogicalMin(element);
+                    CGFloat max = (cachedBounds && cachedBounds->hasBoundsY) ? cachedBounds->maxY : (CGFloat)IOHIDElementGetLogicalMax(element);
+                    y = NormalizeCoordinate((CGFloat)value, min, max);
                 }
             } //kHIDPage_GenericDesktop
             
@@ -647,6 +699,11 @@ static HIDDeviceState* RegisterTouchDevice(IOHIDDeviceRef dev, uint32_t location
     void *context = (void *)dev;
 
     IOHIDQueueRef queue = IOHIDQueueCreate(kCFAllocatorDefault, dev, 1000, kNilOptions);
+    if (queue == NULL) {
+        fprintf(stderr, "Failed to create IOHIDQueue for locationID 0x%08x (check Input Monitoring permission).\n", locationID);
+        DeallocateDeviceState(dev);
+        return NULL;
+    }
     IOHIDQueueRegisterValueAvailableCallback(queue, Handle_QueueValueAvailable, context);
     IOHIDQueueStart(queue);
     device->queue = queue;
@@ -813,12 +870,18 @@ void OpenHIDManager(void *delegate) {
                                     kCFRunLoopCommonModes);
     
     IOHIDOptionsType openOptions = gSeizeTouchDevices ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone;
-    IOHIDManagerOpen(gHidManager, openOptions);
+    IOReturn openResult = IOHIDManagerOpen(gHidManager, openOptions);
+    if (openResult != kIOReturnSuccess && gSeizeTouchDevices) {
+        IOHIDManagerOpen(gHidManager, kIOHIDOptionsTypeNone);
+    }
 }
 
 
 
 void CloseHIDManager(void) {
+    if (!gHidManager) {
+        return;
+    }
     // clean up all active device states
     while (gDeviceCount > 0) {
         uint32_t locationID = gDevices[0].locationID;

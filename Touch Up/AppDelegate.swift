@@ -14,12 +14,28 @@ import TouchUpCore
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
 
+    static func main() {
+        if Bundle.main.object(forInfoDictionaryKey: "NSMainNibFile") != nil {
+            _ = NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv)
+        } else {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            let delegate = AppDelegate()
+            app.delegate = delegate
+            withExtendedLifetime(delegate) {
+                app.run()
+            }
+        }
+    }
+
     let model = TouchUp()
     
     
     var statusItem: NSStatusItem!
     @IBOutlet weak var statusMenu: NSMenu!
     @IBOutlet weak var activationMenuItem: NSMenuItem!
+    private var ownedStatusMenu: NSMenu?
+    private var ownedActivationMenuItem: NSMenuItem?
     
     var observers = [AnyCancellable]()
     
@@ -41,7 +57,42 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     //MARK: - Lifecycle
     
+    private func ensureStatusMenuIfNeeded() {
+        guard self.statusMenu == nil else { return }
+        let menu = NSMenu()
+        let toggleItem = NSMenuItem(
+            title: "Control Mouse with Touch",
+            action: #selector(toggleActivationMenu(_:)),
+            keyEquivalent: ""
+        )
+        toggleItem.target = self
+        toggleItem.state = self.model.isPublishingMouseEventsEnabled ? .on : .off
+        menu.addItem(toggleItem)
+        menu.addItem(.separator())
+        
+        let settingsItem = NSMenuItem(
+            title: "Settings…",
+            action: #selector(showPreferences(_:)),
+            keyEquivalent: ","
+        )
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+        
+        let quitItem = NSMenuItem(
+            title: "Quit",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        )
+        menu.addItem(quitItem)
+        
+        self.ownedStatusMenu = menu
+        self.ownedActivationMenuItem = toggleItem
+        self.statusMenu = menu
+        self.activationMenuItem = toggleItem
+    }
+    
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        self.ensureStatusMenuIfNeeded()
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.statusItem.menu = self.statusMenu
         
@@ -64,10 +115,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
         )
         
-        self.model.touchManager.start()
+        self.model.start()
         
         
-        if !model.isAccessibilityAccessGranted {
+        if !model.isInputMonitoringGranted || (model.needsAccessibilityPermission && !model.isAccessibilityAccessGranted) {
             self.showPreferences(nil)
         }
         
@@ -80,7 +131,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ aNotification: Notification) {
         // Insert code here to tear down your application
         self.model.persistAllDigitizerMappings()
-        self.model.touchManager.stop()
+        self.model.stop()
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

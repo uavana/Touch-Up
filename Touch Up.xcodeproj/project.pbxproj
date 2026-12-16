@@ -33,6 +33,12 @@
 		70D2AFD12FC04E6400342757 /* DebugOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70D2AFD02FC04E6400342757 /* DebugOverlay.swift */; };
 		70FC06B62FC07F4100AB7995 /* Digitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FC06B52FC07F4100AB7995 /* Digitizer.swift */; };
 		70FE7F8C2F858616005FF048 /* Icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 70FE7F8B2F858616005FF048 /* Icon.icon */; };
+		70A100013000000100AA0001 /* BigUInt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A100013000000200AA0001 /* BigUInt.swift */; };
+		70A100023000000100AA0001 /* AppleRFBProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A100023000000200AA0001 /* AppleRFBProtocol.swift */; };
+		70A100033000000100AA0001 /* AppleRFBCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A100033000000200AA0001 /* AppleRFBCrypto.swift */; };
+		70A100043000000100AA0001 /* UniversalHIDTouchReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A100043000000200AA0001 /* UniversalHIDTouchReport.swift */; };
+		70A100053000000100AA0001 /* NativeTouchKeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A100053000000200AA0001 /* NativeTouchKeychainStore.swift */; };
+		70A100063000000100AA0001 /* AppleRFBTouchClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A100063000000200AA0001 /* AppleRFBTouchClient.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -87,6 +93,12 @@
 		70D2AFD02FC04E6400342757 /* DebugOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugOverlay.swift; sourceTree = "<group>"; };
 		70FC06B52FC07F4100AB7995 /* Digitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Digitizer.swift; sourceTree = "<group>"; };
 		70FE7F8B2F858616005FF048 /* Icon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Icon.icon; sourceTree = "<group>"; };
+		70A100013000000200AA0001 /* BigUInt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BigUInt.swift; sourceTree = "<group>"; };
+		70A100023000000200AA0001 /* AppleRFBProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleRFBProtocol.swift; sourceTree = "<group>"; };
+		70A100033000000200AA0001 /* AppleRFBCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleRFBCrypto.swift; sourceTree = "<group>"; };
+		70A100043000000200AA0001 /* UniversalHIDTouchReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UniversalHIDTouchReport.swift; sourceTree = "<group>"; };
+		70A100053000000200AA0001 /* NativeTouchKeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouchKeychainStore.swift; sourceTree = "<group>"; };
+		70A100063000000200AA0001 /* AppleRFBTouchClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleRFBTouchClient.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,12 +149,26 @@
 				704B2C6829978B2900A1DE4D /* DebugView.swift */,
 				70FC06B52FC07F4100AB7995 /* Digitizer.swift */,
 				70D2AFCE2FC04C0800342757 /* HIDLocationID.swift */,
+				70A100003000000300AA0001 /* NativeTouch */,
 				7052F431298D2D280066014F /* Assets.xcassets */,
 				70FE7F8B2F858616005FF048 /* Icon.icon */,
 				7052F433298D2D280066014F /* MainMenu.xib */,
 				7052F436298D2D280066014F /* Touch_Up.entitlements */,
 			);
 			path = "Touch Up";
+			sourceTree = "<group>";
+		};
+		70A100003000000300AA0001 /* NativeTouch */ = {
+			isa = PBXGroup;
+			children = (
+				70A100013000000200AA0001 /* BigUInt.swift */,
+				70A100023000000200AA0001 /* AppleRFBProtocol.swift */,
+				70A100033000000200AA0001 /* AppleRFBCrypto.swift */,
+				70A100043000000200AA0001 /* UniversalHIDTouchReport.swift */,
+				70A100053000000200AA0001 /* NativeTouchKeychainStore.swift */,
+				70A100063000000200AA0001 /* AppleRFBTouchClient.swift */,
+			);
+			path = NativeTouch;
 			sourceTree = "<group>";
 		};
 		7052F442298D2DAB0066014F /* TouchUpCore */ = {
@@ -293,6 +319,12 @@
 				702F2BAA298D57BD00415DEA /* SettingsView.swift in Sources */,
 				70C8D697298D5D2B00CFA6D4 /* TouchUp.swift in Sources */,
 				70335ECB2FD15FBA00FD74B5 /* DigitizerMappingView.swift in Sources */,
+				70A100013000000100AA0001 /* BigUInt.swift in Sources */,
+				70A100023000000100AA0001 /* AppleRFBProtocol.swift in Sources */,
+				70A100033000000100AA0001 /* AppleRFBCrypto.swift in Sources */,
+				70A100043000000100AA0001 /* UniversalHIDTouchReport.swift in Sources */,
+				70A100053000000100AA0001 /* NativeTouchKeychainStore.swift in Sources */,
+				70A100063000000100AA0001 /* AppleRFBTouchClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -475,7 +507,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "de.schafe.Touch-Up";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -505,7 +537,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "de.schafe.Touch-Up";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

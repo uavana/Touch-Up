@@ -52,6 +52,12 @@
     SetTouchDevicesSeized(seized);
 }
 
+- (void)cancelCurrentGestures {
+    [self stopCurrentGesture];
+    self.cursorTouch = nil;
+    self.gestureAdditionalTouch = nil;
+}
+
 
 - (void)didConnectTouchscreenWithLocationID:(uint32_t)locationID {
     self.frameIDsByLocationID[@(locationID)] = @0;
@@ -90,6 +96,21 @@
 
     self.frameIDsByLocationID[@(locationID)] = @(currentFrameID + 1);
 
+    id<TUCTouchDelegate> delegate = self.delegate;
+    if (delegate != nil && [delegate respondsToSelector:@selector(touchInputManager:shouldConsumeReportForLocationID:activeTouches:)]) {
+        NSMutableArray<TUCTouch *> *deviceActiveTouches = [NSMutableArray array];
+        for (TUCTouch *touch in [self activeTouches]) {
+            if (touch.locationID == locationID) {
+                [deviceActiveTouches addObject:touch];
+            }
+        }
+        [deviceActiveTouches sortUsingSelector:@selector(compareWithAnotherTouch:)];
+        if ([delegate touchInputManager:self shouldConsumeReportForLocationID:locationID activeTouches:deviceActiveTouches]) {
+            [self cancelCurrentGestures];
+            return;
+        }
+    }
+
     [self processTouchesForCursorInput];
 
 }
@@ -108,7 +129,10 @@
  Most important event handling callback: it posts the events to the system where the touches need to go
  */
 - (void)updateTouch:(NSInteger)contactID locationID:(uint32_t)locationID withLocation:(CGPoint)digitizerPoint onSurface:(BOOL)isOnSurface tooLargeForFinger:(BOOL)confidenceFlag {
-    
+    if (digitizerPoint.x < 0 || digitizerPoint.y < 0 || isnan(digitizerPoint.x) || isnan(digitizerPoint.y)) {
+        return;
+    }
+
     // assume that this is an erroneous message!!!
     if (self.ignoreOriginTouches && CGPointEqualToPoint(digitizerPoint, CGPointZero)) {
         return;

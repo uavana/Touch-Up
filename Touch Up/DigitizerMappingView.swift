@@ -126,6 +126,8 @@ struct DigitizerMappingView: View {
 
 }
 
+#if !SWIFT_PACKAGE
 #Preview {
     DigitizerMappingView(model: TouchUp())
 }
+#endif
