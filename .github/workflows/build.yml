@@ -36,13 +36,14 @@ jobs:
             SYMROOT="$(pwd)/build/Products" \
             ARCHS="arm64" \
             ONLY_ACTIVE_ARCH=NO \
+            ENABLE_HARDENED_RUNTIME=NO \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \
             CODE_SIGN_IDENTITY="-" \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             build
 
-      - name: Verify and package artifact
+      - name: Re-sign (ad-hoc, no hardened runtime), verify, and package DMG
         run: |
           APP_PATH="build/Products/Release/Touch Up.app"
           if [[ ! -d "$APP_PATH" ]]; then
@@ -50,20 +51,34 @@ jobs:
           fi
           test -d "$APP_PATH"
           file "$APP_PATH/Contents/MacOS/Touch Up"
+          # Re-sign without Hardened Runtime so dyld allows loading embedded ad-hoc TouchUpCore.framework
+          codesign --force --deep --sign - "$APP_PATH"
           codesign --verify --deep --strict "$APP_PATH"
+          codesign -dvv "$APP_PATH" 2>&1 | grep -E "Identifier|CodeDirectory|Signature|Runtime" || true
+
           VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Contents/Info.plist" 2>/dev/null || echo '1.2')"
-          mkdir -p dist
-          ZIP_NAME="Touch-Up-${VERSION}-macOS-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist/${ZIP_NAME}"
-          ls -lh "dist/${ZIP_NAME}"
-          echo "ZIP_PATH=dist/${ZIP_NAME}" >> "$GITHUB_ENV"
+          STAGE_DIR="build/dmg-stage"
+          rm -rf "$STAGE_DIR" dist
+          mkdir -p "$STAGE_DIR" dist
+          ditto "$APP_PATH" "$STAGE_DIR/Touch Up.app"
+          ln -s /Applications "$STAGE_DIR/Applications"
+
+          DMG_NAME="Touch-Up-${VERSION}-macOS-arm64.dmg"
+          hdiutil create \
+            -volname "Touch Up ${VERSION}" \
+            -srcfolder "$STAGE_DIR" \
+            -ov \
+            -format UDZO \
+            "dist/${DMG_NAME}"
+          ls -lh "dist/${DMG_NAME}"
+          echo "ARTIFACT_PATH=dist/${DMG_NAME}" >> "$GITHUB_ENV"
           echo "APP_VERSION=${VERSION}" >> "$GITHUB_ENV"
 
-      - name: Upload macOS App artifact
+      - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: Touch-Up-macOS-arm64
-          path: ${{ env.ZIP_PATH }}
+          path: ${{ env.ARTIFACT_PATH }}
           retention-days: 30
 
       - name: Publish GitHub Release on tag push
@@ -73,9 +88,9 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${ZIP_PATH}" --clobber
+            gh release upload "$TAG" "${ARTIFACT_PATH}" --clobber
           else
-            gh release create "$TAG" "${ZIP_PATH}" \
+            gh release create "$TAG" "${ARTIFACT_PATH}" \
               --title "Touch Up ${TAG}" \
               --generate-notes
           fi
